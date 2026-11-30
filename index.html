@@ -143,5 +143,14 @@ footer{text-align:center;color:#8d95b8;font-size:12px;margin-top:40px}
 </div>
 <footer>© DoctorVille · The Spirokit 보상판매 프로모션 (~2026.12.31, 선착순 200대)</footer>
 </main>
+<script>
+(function(){
+var A='https://abacus.jasoncameron.dev/hit/doctorville-spirokit-tradein/';
+function hit(k){try{fetch(A+k,{keepalive:true,cache:'no-store'})}catch(e){}}
+hit('views');
+try{if(!localStorage.getItem('dv_spk_v')){localStorage.setItem('dv_spk_v','1');hit('visitors');}}catch(e){}
+document.querySelectorAll('a.cta').forEach(function(a){a.addEventListener('click',function(){hit('clicks');});});
+})();
+</script>
 </body>
 </html>
