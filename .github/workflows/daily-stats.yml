@@ -1,0 +1,54 @@
+name: 일일 통계 저장
+
+on:
+  schedule:
+    - cron: "7 15 * * *"   # 매일 00:07 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 카운터 조회 및 통계.txt 기록
+        run: |
+          set -euo pipefail
+          API="https://abacus.jasoncameron.dev/get/doctorville-spirokit-tradein"
+          get() { curl -fsS --retry 3 "$API/$1" | jq -r '.value // 0'; }
+          V=$(get views); U=$(get visitors); C=$(get clicks)
+
+          F="통계.txt"
+          if [ ! -f "$F" ]; then
+            {
+              echo "The Spirokit 보상판매 페이지 통계 (https://doctorville.github.io/spirokit-tradein/)"
+              echo "- View: 페이지 조회수 / 방문자: 브라우저 기준 중복 제외 / 신청클릭: '보상구매 신청하기' 버튼 클릭수"
+              echo "- 일간 값 = 직전 기록 대비 증가분, 클릭률 = 누적 신청클릭 / 누적 방문자"
+              echo ""
+              echo "집계일시(KST) | 누적 View | 누적 방문자 | 누적 신청클릭 | 일간 View | 일간 방문자 | 일간 신청클릭 | 클릭률"
+            } > "$F"
+          fi
+
+          LAST=$(grep -E '^[0-9]{4}-' "$F" | tail -n1 || true)
+          if [ -n "$LAST" ]; then
+            PV=$(echo "$LAST" | awk -F'|' '{gsub(/ /,"",$2);print $2}')
+            PU=$(echo "$LAST" | awk -F'|' '{gsub(/ /,"",$3);print $3}')
+            PC=$(echo "$LAST" | awk -F'|' '{gsub(/ /,"",$4);print $4}')
+          else
+            PV=0; PU=0; PC=0
+          fi
+          RATE=$(awk -v c="$C" -v u="$U" 'BEGIN{ if(u>0) printf "%.1f%%", c*100/u; else print "-" }')
+          NOW=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')
+          echo "$NOW | $V | $U | $C | $((V-PV)) | $((U-PU)) | $((C-PC)) | $RATE" >> "$F"
+          tail -n 3 "$F"
+
+      - name: 커밋
+        run: |
+          git config user.name "stats-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 통계.txt
+          git commit -m "통계 업데이트 $(TZ=Asia/Seoul date '+%Y-%m-%d')" || echo "변경 없음"
+          git push
